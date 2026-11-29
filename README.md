@@ -51,6 +51,18 @@ A API fica em `http://localhost:4000`. Como o banco é SQLite, ele roda como arq
 
 Por padrão, o app aponta para `https://huddle.rcnald.dev/api`. Para desenvolvimento local, defina `EXPO_PUBLIC_API_URL` em `apps/mobile/.env.local` antes de iniciar o Expo.
 
+### Web em produção
+
+O serviço `web` gera o app Expo para a web e o disponibiliza na VPS em `127.0.0.1:8088`. O perfil `production` mantém esse serviço fora do ambiente de desenvolvimento padrão:
+
+```sh
+docker compose --profile production up -d --build web
+docker compose ps web
+curl -fsS http://127.0.0.1:8088/ | head
+```
+
+O proxy do repositório `vps-nginx` encaminha `huddle.rcnald.dev/api` para a API na porta 4000 e os demais caminhos para o web na porta 8088. Ambos são acessados publicamente via HTTPS, sem informar porta. Confirme que a porta 8088 está livre na VPS antes de iniciar o serviço. Após publicar os dois repositórios e aplicar as configurações, verifique também `https://huddle.rcnald.dev/` e `https://huddle.rcnald.dev/api/health`.
+
 ### Expo Go em um celular Android
 
 Com `npm run dev`, configure uma URL de API acessível pelo celular em `apps/mobile/.env.local`. O túnel do Expo encaminha o Metro, não a porta da API:
