@@ -136,6 +136,12 @@ const users: SeedUser[] = [
 ];
 
 const byId = new Map(users.map((user) => [user.id, user]));
+const calendarUsers = users.map((user) => ({
+  ...user,
+  id: `calendar-demo-${user.id}`,
+  email: `calendario-${user.email}`,
+}));
+for (const user of calendarUsers) byId.set(user.id, user);
 
 /** Ruído determinístico para notas consistentes entre as execuções do seed. */
 function noise(...parts: string[]) {
@@ -349,7 +355,7 @@ function addReviews(match: SeedMatch) {
 }
 
 function addDemoUsers(reuse = false) {
-  for (const user of users) {
+  for (const user of reuse ? calendarUsers : users) {
     if (reuse) {
       const existing = one<{ id: string; email: string; password_hash: string }>(
         'SELECT id, email, password_hash FROM users WHERE id = ? OR email = ?',
@@ -448,7 +454,8 @@ function addCalendarMatches(reuse = false) {
   for (let day = 0; day < 23; day++) {
     const example = calendarExamples[day % calendarExamples.length];
     const startsAt = new Date(Date.UTC(2026, 10, 20 + day, 22)).toISOString();
-    const matchId = `calendar-2026-${String(day + 1).padStart(2, '0')}`;
+    const matchId = `${reuse ? 'calendar-demo' : 'calendar'}-2026-${String(day + 1).padStart(2, '0')}`;
+    const confirmed = example.confirmed.map((id) => (reuse ? `calendar-demo-${id}` : id));
     if (reuse) {
       const existing = one<{ id: string; host_id: string; description: string }>(
         'SELECT id, host_id, description FROM matches WHERE id = ?',
@@ -456,7 +463,7 @@ function addCalendarMatches(reuse = false) {
       );
       if (existing) {
         if (
-          existing.host_id !== example.confirmed[0] ||
+          existing.host_id !== confirmed[0] ||
           existing.description !==
             'Partida de demonstração para testar a agenda e a busca por região.'
         )
@@ -466,11 +473,11 @@ function addCalendarMatches(reuse = false) {
     }
     addMatch({
       ...example,
-      confirmed: [...example.confirmed],
+      confirmed,
       id: matchId,
       startsAt,
       maxPlayers: 12,
-      hostId: example.confirmed[0],
+      hostId: confirmed[0],
       description: 'Partida de demonstração para testar a agenda e a busca por região.',
       finished: new Date(startsAt).getTime() < Date.now() - 2 * 60 * 60 * 1000,
     });

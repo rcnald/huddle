@@ -130,7 +130,7 @@ A seed cobre os cinco esportes, partidas casuais e torneios, acesso livre e por 
 
 Ela também cria uma partida de demonstração por dia entre 20/11/2026 e 12/12/2026, em bairros diferentes de São Paulo. Datas que já passaram há mais de duas horas são marcadas como finalizadas.
 
-Para acrescentar somente essas partidas e as contas necessárias a um banco existente, execute `npm run seed:calendar --workspace=@huddle/api` (no Docker: `docker compose exec api npm run seed:calendar --workspace=@huddle/api`). A operação é transacional, pode ser repetida e interrompe se encontrar conflitos nos identificadores de demonstração. Ela cria as contas de demonstração listadas abaixo com a senha pública `huddle123`; use-a apenas em ambiente de testes.
+Para acrescentar somente essas partidas e contas de demonstração a um banco existente, execute `npm run seed:calendar --workspace=@huddle/api` (no Docker: `docker compose exec api npm run seed:calendar --workspace=@huddle/api`). A operação é transacional, pode ser repetida e interrompe se encontrar conflitos nos identificadores próprios dessa agenda. As contas usam o prefixo `calendario-` nos e-mails da tabela abaixo e a senha pública `huddle123`; use-as apenas em ambiente de testes.
 
 O comando não altera bancos que já tenham contas. Para repopular, use um banco vazio ou um arquivo SQLite novo em `DATABASE_PATH`.
 
