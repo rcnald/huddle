@@ -254,15 +254,24 @@ export function SearchScreen({
   onProfile: () => void;
 }) {
   const [query, setQuery] = useState('');
+  const [region, setRegion] = useState('');
   const filtered = useMemo(
     () =>
       matches.filter((match) => {
-        const q = query.trim().toLowerCase();
+        const normalize = (value: string) =>
+          value
+            .trim()
+            .toLocaleLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+        const q = normalize(query);
+        const regionQuery = normalize(region);
         const matchesQuery =
           !q ||
-          `${match.title} ${match.venue} ${match.neighborhood} ${sportName(match.sport)} ${match.format}`
-            .toLowerCase()
-            .includes(q);
+          normalize(
+            `${match.title} ${match.venue} ${match.neighborhood} ${sportName(match.sport)} ${match.format}`,
+          ).includes(q);
+        const matchesRegion = !regionQuery || normalize(match.neighborhood).includes(regionQuery);
         const matchesSport = filters.sport === 'all' || match.sport === filters.sport;
         const matchesAccess =
           filters.access === 'all' ||
@@ -276,10 +285,15 @@ export function SearchScreen({
             ? when >= today && when < new Date(today.getTime() + 86400000)
             : when >= today && when < new Date(today.getTime() + 7 * 86400000));
         return (
-          matchesQuery && matchesSport && matchesAccess && matchesDate && match.status === 'open'
+          matchesQuery &&
+          matchesRegion &&
+          matchesSport &&
+          matchesAccess &&
+          matchesDate &&
+          match.status === 'open'
         );
       }),
-    [matches, query, filters, eligible],
+    [matches, query, region, filters, eligible],
   );
   return (
     <ScreenScroll>
@@ -288,18 +302,16 @@ export function SearchScreen({
         title="Encontre sua turma"
         subtitle="Encontre partidas em cinco esportes coletivos."
       />
-      {/* Busca por localização: só visual por enquanto (sem pedir a localização do aparelho). */}
-      <View style={[styles.searchBox, styles.locationBox]} accessibilityState={{ disabled: true }}>
+      <View style={styles.searchBox}>
         <AppIcon name="location" size={18} color={colors.primary} />
         <TextInput
-          editable={false}
-          placeholder={
-            profile.city ? `Perto de ${profile.city.split(',')[0]}` : 'Buscar por região'
-          }
+          value={region}
+          onChangeText={setRegion}
+          accessibilityLabel="Buscar por região"
+          placeholder="Buscar por bairro ou cidade"
           placeholderTextColor="#88878D"
           style={styles.searchInput}
         />
-        <AppPill text="Em breve" tone="accent" />
       </View>
       <View style={styles.searchBox}>
         <AppIcon name="search" size={18} color={colors.muted} />
@@ -893,7 +905,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   searchInput: { flex: 1, minHeight: 50, color: colors.ink, fontFamily: 'Manrope', fontSize: 13 },
-  locationBox: { paddingRight: 12, opacity: 0.85 },
   filterButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   chips: { gap: 8, paddingBottom: 6 },
   chip: {

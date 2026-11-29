@@ -203,11 +203,7 @@ type SeedMatch = {
 function addMatch(match: SeedMatch) {
   const now = new Date().toISOString();
   const access = match.access ?? 'free';
-  const memberIds = [
-    ...match.confirmed,
-    ...(match.pending ?? []),
-    ...(match.waitlist ?? []),
-  ];
+  const memberIds = [...match.confirmed, ...(match.pending ?? []), ...(match.waitlist ?? [])];
   if (match.finished && match.cancelled)
     throw new Error(`Partida não pode estar finalizada e cancelada: ${match.id}`);
   if (match.confirmed.length > match.maxPlayers)
@@ -216,10 +212,7 @@ function addMatch(match: SeedMatch) {
     throw new Error(`Participante duplicado na partida: ${match.id}`);
   if (!match.confirmed.includes(match.hostId))
     throw new Error(`Organizador precisa estar confirmado: ${match.id}`);
-  if (
-    match.waitlistOffer &&
-    !(match.waitlist ?? []).includes(match.waitlistOffer.userId)
-  )
+  if (match.waitlistOffer && !(match.waitlist ?? []).includes(match.waitlistOffer.userId))
     throw new Error(`Oferta precisa apontar para alguém da fila: ${match.id}`);
 
   for (const userId of memberIds) {
@@ -363,9 +356,7 @@ function seed() {
   transaction(() => {
     for (const user of users) {
       const sports = Object.keys(user.sports) as SportId[];
-      const createdAt = new Date(
-        Date.now() - (user.createdDaysAgo ?? 60) * DAY,
-      ).toISOString();
+      const createdAt = new Date(Date.now() - (user.createdDaysAgo ?? 60) * DAY).toISOString();
       run(
         `INSERT INTO users (id,name,email,city,timezone,plan,password_hash,color,sports_json,created_at)
          VALUES (?,?,?,?,?,?,?,?,?,?)`,
@@ -394,6 +385,64 @@ function seed() {
           sport,
           JSON.stringify(declaredSkills(user, sport)),
         );
+    }
+
+    // Agenda fixa para exercitar buscas, histórico e próximos jogos no fim de 2026.
+    const calendarExamples = [
+      {
+        sport: 'football',
+        title: 'Futebol entre amigos',
+        format: 'Society',
+        venue: 'Arena Central',
+        neighborhood: 'Pinheiros, São Paulo',
+        confirmed: ['ana', 'bruno', 'demo-user'],
+      },
+      {
+        sport: 'volleyball',
+        title: 'Vôlei no parque',
+        format: 'Quadra',
+        venue: 'Centro Esportivo',
+        neighborhood: 'Vila Mariana, São Paulo',
+        confirmed: ['luiza', 'ana', 'iago'],
+      },
+      {
+        sport: 'basketball',
+        title: 'Basquete de fim de tarde',
+        format: '3×3',
+        venue: 'Quadra do Parque',
+        neighborhood: 'Moema, São Paulo',
+        confirmed: ['pedro', 'bruno', 'demo-user'],
+      },
+      {
+        sport: 'handball',
+        title: 'Handebol recreativo',
+        format: 'Quadra',
+        venue: 'Ginásio Central',
+        neighborhood: 'Centro, São Paulo',
+        confirmed: ['gio', 'luiza'],
+      },
+      {
+        sport: 'dodgeball',
+        title: 'Queimada no parque',
+        format: 'Ao ar livre',
+        venue: 'Parque das Flores',
+        neighborhood: 'Santana, São Paulo',
+        confirmed: ['caio', 'eva'],
+      },
+    ] as const;
+    for (let day = 0; day < 23; day++) {
+      const example = calendarExamples[day % calendarExamples.length];
+      const startsAt = new Date(Date.UTC(2026, 10, 20 + day, 22)).toISOString();
+      addMatch({
+        ...example,
+        confirmed: [...example.confirmed],
+        id: `calendar-2026-${String(day + 1).padStart(2, '0')}`,
+        startsAt,
+        maxPlayers: 12,
+        hostId: example.confirmed[0],
+        description: 'Partida de demonstração para testar a agenda e a busca por região.',
+        finished: new Date(startsAt).getTime() < Date.now() - 2 * 60 * 60 * 1000,
+      });
     }
 
     // Histórico casual (alimenta nível recalibrado, reputação e métricas).

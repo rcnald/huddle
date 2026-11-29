@@ -128,6 +128,8 @@ Todas as 12 contas usam a senha `huddle123`:
 
 A seed cobre os cinco esportes, partidas casuais e torneios, acesso livre e por nível, pedidos pendentes, lotação com e sem fila, convites ativos e expirados, cota semanal de destaques esgotada, partidas finalizadas e canceladas. O histórico inclui avaliações completas e parciais, votos Abaixo/Certo/Acima e habilidades de 1 a 5 para alimentar níveis, reputação, métricas e rankings em futebol, vôlei e basquete.
 
+Ela também cria uma partida de demonstração por dia entre 20/11/2026 e 12/12/2026, em bairros diferentes de São Paulo. Datas que já passaram há mais de duas horas são marcadas como finalizadas.
+
 O comando não altera bancos que já tenham contas. Para repopular, use um banco vazio ou um arquivo SQLite novo em `DATABASE_PATH`.
 
 O banco padrão desta cópia já pode conter dados locais. Para usar uma cópia isolada de demonstração, crie e inicie a API com o mesmo caminho:
