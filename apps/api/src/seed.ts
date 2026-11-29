@@ -348,102 +348,143 @@ function addReviews(match: SeedMatch) {
   }
 }
 
+function addDemoUsers(reuse = false) {
+  for (const user of users) {
+    if (reuse) {
+      const existing = one<{ id: string; email: string; password_hash: string }>(
+        'SELECT id, email, password_hash FROM users WHERE id = ? OR email = ?',
+        user.id,
+        user.email,
+      );
+      if (existing) {
+        if (
+          existing.id !== user.id ||
+          existing.email.toLowerCase() !== user.email.toLowerCase() ||
+          !existing.password_hash.startsWith(`seed-${user.id}:`)
+        )
+          throw new Error(
+            `Conta de demonstração em conflito: ${user.id} / ${user.email}. Nenhuma alteração foi salva.`,
+          );
+        continue;
+      }
+    }
+    const sports = Object.keys(user.sports) as SportId[];
+    const createdAt = new Date(Date.now() - (user.createdDaysAgo ?? 60) * DAY).toISOString();
+    run(
+      `INSERT INTO users (id,name,email,city,timezone,plan,password_hash,color,sports_json,created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      user.id,
+      user.name,
+      user.email,
+      'São Paulo, SP',
+      'America/Sao_Paulo',
+      user.plan ?? 'free',
+      hash(PASSWORD, `seed-${user.id}`),
+      user.color,
+      JSON.stringify(sports),
+      createdAt,
+    );
+    run(
+      'INSERT INTO legal_acceptances (user_id,terms_version,privacy_version,accepted_at) VALUES (?,?,?,?)',
+      user.id,
+      'relatorio-v1',
+      'relatorio-v1',
+      createdAt,
+    );
+    for (const sport of sports)
+      run(
+        'INSERT INTO sport_profiles (user_id,sport,skills_json) VALUES (?,?,?)',
+        user.id,
+        sport,
+        JSON.stringify(declaredSkills(user, sport)),
+      );
+  }
+}
+
+function addCalendarMatches(reuse = false) {
+  // Agenda fixa para exercitar buscas, histórico e próximos jogos no fim de 2026.
+  const calendarExamples = [
+    {
+      sport: 'football',
+      title: 'Futebol entre amigos',
+      format: 'Society',
+      venue: 'Arena Central',
+      neighborhood: 'Pinheiros, São Paulo',
+      confirmed: ['ana', 'bruno', 'demo-user'],
+    },
+    {
+      sport: 'volleyball',
+      title: 'Vôlei no parque',
+      format: 'Quadra',
+      venue: 'Centro Esportivo',
+      neighborhood: 'Vila Mariana, São Paulo',
+      confirmed: ['luiza', 'ana', 'iago'],
+    },
+    {
+      sport: 'basketball',
+      title: 'Basquete de fim de tarde',
+      format: '3×3',
+      venue: 'Quadra do Parque',
+      neighborhood: 'Moema, São Paulo',
+      confirmed: ['pedro', 'bruno', 'demo-user'],
+    },
+    {
+      sport: 'handball',
+      title: 'Handebol recreativo',
+      format: 'Quadra',
+      venue: 'Ginásio Central',
+      neighborhood: 'Centro, São Paulo',
+      confirmed: ['gio', 'luiza'],
+    },
+    {
+      sport: 'dodgeball',
+      title: 'Queimada no parque',
+      format: 'Ao ar livre',
+      venue: 'Parque das Flores',
+      neighborhood: 'Santana, São Paulo',
+      confirmed: ['caio', 'eva'],
+    },
+  ] as const;
+  for (let day = 0; day < 23; day++) {
+    const example = calendarExamples[day % calendarExamples.length];
+    const startsAt = new Date(Date.UTC(2026, 10, 20 + day, 22)).toISOString();
+    const matchId = `calendar-2026-${String(day + 1).padStart(2, '0')}`;
+    if (reuse) {
+      const existing = one<{ id: string; host_id: string; description: string }>(
+        'SELECT id, host_id, description FROM matches WHERE id = ?',
+        matchId,
+      );
+      if (existing) {
+        if (
+          existing.host_id !== example.confirmed[0] ||
+          existing.description !==
+            'Partida de demonstração para testar a agenda e a busca por região.'
+        )
+          throw new Error(`Partida em conflito: ${matchId}. Nenhuma alteração foi salva.`);
+        continue;
+      }
+    }
+    addMatch({
+      ...example,
+      confirmed: [...example.confirmed],
+      id: matchId,
+      startsAt,
+      maxPlayers: 12,
+      hostId: example.confirmed[0],
+      description: 'Partida de demonstração para testar a agenda e a busca por região.',
+      finished: new Date(startsAt).getTime() < Date.now() - 2 * 60 * 60 * 1000,
+    });
+  }
+}
+
 function seed() {
   if (one<{ count: number }>('SELECT COUNT(*) AS count FROM users')?.count) {
     console.log(`O banco ${databasePath} já tem dados. O seed só roda em banco vazio.`);
     return;
   }
   transaction(() => {
-    for (const user of users) {
-      const sports = Object.keys(user.sports) as SportId[];
-      const createdAt = new Date(Date.now() - (user.createdDaysAgo ?? 60) * DAY).toISOString();
-      run(
-        `INSERT INTO users (id,name,email,city,timezone,plan,password_hash,color,sports_json,created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        user.id,
-        user.name,
-        user.email,
-        'São Paulo, SP',
-        'America/Sao_Paulo',
-        user.plan ?? 'free',
-        hash(PASSWORD, `seed-${user.id}`),
-        user.color,
-        JSON.stringify(sports),
-        createdAt,
-      );
-      run(
-        'INSERT INTO legal_acceptances (user_id,terms_version,privacy_version,accepted_at) VALUES (?,?,?,?)',
-        user.id,
-        'relatorio-v1',
-        'relatorio-v1',
-        createdAt,
-      );
-      for (const sport of sports)
-        run(
-          'INSERT INTO sport_profiles (user_id,sport,skills_json) VALUES (?,?,?)',
-          user.id,
-          sport,
-          JSON.stringify(declaredSkills(user, sport)),
-        );
-    }
-
-    // Agenda fixa para exercitar buscas, histórico e próximos jogos no fim de 2026.
-    const calendarExamples = [
-      {
-        sport: 'football',
-        title: 'Futebol entre amigos',
-        format: 'Society',
-        venue: 'Arena Central',
-        neighborhood: 'Pinheiros, São Paulo',
-        confirmed: ['ana', 'bruno', 'demo-user'],
-      },
-      {
-        sport: 'volleyball',
-        title: 'Vôlei no parque',
-        format: 'Quadra',
-        venue: 'Centro Esportivo',
-        neighborhood: 'Vila Mariana, São Paulo',
-        confirmed: ['luiza', 'ana', 'iago'],
-      },
-      {
-        sport: 'basketball',
-        title: 'Basquete de fim de tarde',
-        format: '3×3',
-        venue: 'Quadra do Parque',
-        neighborhood: 'Moema, São Paulo',
-        confirmed: ['pedro', 'bruno', 'demo-user'],
-      },
-      {
-        sport: 'handball',
-        title: 'Handebol recreativo',
-        format: 'Quadra',
-        venue: 'Ginásio Central',
-        neighborhood: 'Centro, São Paulo',
-        confirmed: ['gio', 'luiza'],
-      },
-      {
-        sport: 'dodgeball',
-        title: 'Queimada no parque',
-        format: 'Ao ar livre',
-        venue: 'Parque das Flores',
-        neighborhood: 'Santana, São Paulo',
-        confirmed: ['caio', 'eva'],
-      },
-    ] as const;
-    for (let day = 0; day < 23; day++) {
-      const example = calendarExamples[day % calendarExamples.length];
-      const startsAt = new Date(Date.UTC(2026, 10, 20 + day, 22)).toISOString();
-      addMatch({
-        ...example,
-        confirmed: [...example.confirmed],
-        id: `calendar-2026-${String(day + 1).padStart(2, '0')}`,
-        startsAt,
-        maxPlayers: 12,
-        hostId: example.confirmed[0],
-        description: 'Partida de demonstração para testar a agenda e a busca por região.',
-        finished: new Date(startsAt).getTime() < Date.now() - 2 * 60 * 60 * 1000,
-      });
-    }
+    addDemoUsers();
+    addCalendarMatches();
 
     // Histórico casual (alimenta nível recalibrado, reputação e métricas).
     addMatch({
@@ -773,5 +814,13 @@ function seed() {
     );
 }
 
-seed();
+if (process.argv.includes('--calendar-only')) {
+  transaction(() => {
+    addDemoUsers(true);
+    addCalendarMatches(true);
+  });
+  console.log(`Agenda de demonstração criada ou já existente em ${databasePath}.`);
+} else {
+  seed();
+}
 db.close();
