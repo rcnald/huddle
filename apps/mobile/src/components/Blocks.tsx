@@ -709,7 +709,7 @@ export function BackHeader({ onBack, premium }: { onBack: () => void; premium?: 
       >
         <AppIcon name="back" size={18} color={colors.primary} />
       </Pressable>
-      <AnimatedBrand premium={premium} />
+      <AnimatedBrand premium={premium} align="right" />
     </View>
   );
 }

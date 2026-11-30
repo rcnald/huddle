@@ -13,11 +13,13 @@ const brandLetters = [
   { id: 'e', letter: 'e' },
 ];
 
-export function AnimatedBrand({ premium: explicitPremium }: { premium?: boolean }) {
+export function AnimatedBrand({ premium: explicitPremium, align = 'left' }: { premium?: boolean; align?: 'left' | 'right' }) {
   const planPremium = useContext(BrandPlanContext);
   const premium = explicitPremium ?? planPremium;
   const progress = useRef(new Animated.Value(0)).current;
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [wordWidth, setWordWidth] = useState(0);
+  const convergenceOffset = align === 'right' ? wordWidth - 26 : 0;
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion);
     const subscription = AccessibilityInfo.addEventListener(
@@ -67,11 +69,12 @@ export function AnimatedBrand({ premium: explicitPremium }: { premium?: boolean 
     <View
       accessibilityRole="text"
       accessibilityLabel={premium ? 'Huddle Plus' : 'Huddle'}
-      style={{ width: 94, height: 32, alignItems: 'flex-start', justifyContent: 'center' }}
+      style={{ width: 94, height: 32, alignItems: align === 'right' ? 'flex-end' : 'flex-start', justifyContent: 'center' }}
     >
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        onLayout={(event) => setWordWidth(event.nativeEvent.layout.width)}
         style={{ flexDirection: 'row', alignItems: 'center' }}
       >
         {brandLetters.map(({ id, letter }, index) => (
@@ -91,7 +94,7 @@ export function AnimatedBrand({ premium: explicitPremium }: { premium?: boolean 
                 {
                   translateX: progress.interpolate({
                     inputRange: [0, 0.55, 1],
-                    outputRange: [0, (2.5 - index) * 8 - 24, (2.5 - index) * 8 - 24],
+                    outputRange: [0, (2.5 - index) * 8 - 24 + convergenceOffset, (2.5 - index) * 8 - 24 + convergenceOffset],
                   }),
                 },
                 {
@@ -121,7 +124,7 @@ export function AnimatedBrand({ premium: explicitPremium }: { premium?: boolean 
                 {
                   translateX: progress.interpolate({
                     inputRange: [0, 0.55, 1],
-                    outputRange: [0, -48, -48],
+                    outputRange: [0, -48 + convergenceOffset, -48 + convergenceOffset],
                   }),
                 },
                 {
@@ -142,7 +145,7 @@ export function AnimatedBrand({ premium: explicitPremium }: { premium?: boolean 
         importantForAccessibility="no-hide-descendants"
         style={{
           position: 'absolute',
-          left: 0,
+          ...(align === 'right' ? { right: 0 } : { left: 0 }),
           opacity: iconOpacity,
           transform: [
             { rotate: iconRotation },
